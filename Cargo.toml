@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 description = "High-performance console Markdown reader"
 
+[dependencies]
+tokio = { version = "1", features = ["rt", "io-std", "io-util", "fs", "macros"] }
+
 [profile.release]
 lto = true
 codegen-units = 1

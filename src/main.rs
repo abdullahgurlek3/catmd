@@ -1,20 +1,36 @@
-use std::env;
-use std::process;
+use std::{env, io, process};
+use tokio::fs::File;
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter};
 
 const USAGE: &str = "Usage: catmd [OPTIONS] [FILE]\n\nOptions:\n  -h, --help      Print help\n      --no-color  Disable ANSI colors";
 
-fn main() {
+#[tokio::main(flavor = "current_thread")]
+async fn main() {
     let args: Vec<String> = env::args().skip(1).collect();
     if args.iter().any(|a| a == "-h" || a == "--help") {
         println!("{USAGE}");
         return;
     }
-    if let Err(e) = run(&args) {
+    if let Err(e) = run(&args).await {
         eprintln!("catmd: {e}");
         process::exit(1);
     }
 }
 
-fn run(_args: &[String]) -> Result<(), String> {
-    Ok(())
+async fn run(args: &[String]) -> io::Result<()> {
+    let path = args.iter().find(|a| !a.starts_with('-') || a.as_str() == "-");
+    match path.map(String::as_str) {
+        None | Some("-") => stream(BufReader::new(tokio::io::stdin())).await,
+        Some(p) => stream(BufReader::new(File::open(p).await?)).await,
+    }
+}
+
+async fn stream<R: AsyncBufRead + Unpin>(mut reader: R) -> io::Result<()> {
+    let mut out = BufWriter::new(tokio::io::stdout());
+    let mut line = String::new();
+    while reader.read_line(&mut line).await? > 0 {
+        out.write_all(line.as_bytes()).await?;
+        line.clear();
+    }
+    out.flush().await
 }
