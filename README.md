@@ -22,6 +22,12 @@ cat README.md | ./target/release/catmd -
 - `-h`, `--help` — Print usage information
 - `--no-color` — Disable ANSI color output
 
+## Before & After
+
+| Before (`cat EXAMPLES.md`) | After (`catmd EXAMPLES.md`) |
+| --- | --- |
+| ![Before](docs/before.jpg) | ![After](docs/after.jpg) |
+
 ## Install & Uninstall (OS-level)
 
 ```sh
