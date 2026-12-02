@@ -1,4 +1,5 @@
 mod config;
+mod inline;
 
 use config::Config;
 use std::{env, io, process};
