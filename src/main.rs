@@ -1,7 +1,9 @@
 mod config;
 mod inline;
+mod render;
 
 use config::Config;
+use render::Renderer;
 use std::{env, io, process};
 use tokio::fs::File;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader, BufWriter};
@@ -30,12 +32,14 @@ async fn run(args: &[String]) -> io::Result<()> {
     }
 }
 
-async fn stream<R: AsyncBufRead + Unpin>(mut reader: R, _cfg: &Config) -> io::Result<()> {
-    let mut out = BufWriter::new(tokio::io::stdout());
-    let mut line = String::new();
+async fn stream<R: AsyncBufRead + Unpin>(mut reader: R, cfg: &Config) -> io::Result<()> {
+    let (mut out, mut r) = (BufWriter::new(tokio::io::stdout()), Renderer::default());
+    let (mut line, mut buf) = (String::new(), String::new());
     while reader.read_line(&mut line).await? > 0 {
-        out.write_all(line.as_bytes()).await?;
+        r.render_line(&line, cfg, &mut buf);
+        out.write_all(buf.as_bytes()).await?;
         line.clear();
+        buf.clear();
     }
     out.flush().await
 }
