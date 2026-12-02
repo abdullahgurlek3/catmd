@@ -1,6 +1,7 @@
 mod config;
 mod inline;
 mod render;
+mod table;
 
 use config::Config;
 use render::Renderer;
@@ -41,5 +42,7 @@ async fn stream<R: AsyncBufRead + Unpin>(mut reader: R, cfg: &Config) -> io::Res
         line.clear();
         buf.clear();
     }
+    r.flush(cfg, &mut buf);
+    out.write_all(buf.as_bytes()).await?;
     out.flush().await
 }

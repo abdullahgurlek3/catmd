@@ -1,14 +1,28 @@
 use crate::config::Config;
 use crate::inline::render_inline;
+use crate::table::{is_table_row, render_table};
 
 #[derive(Default)]
 pub struct Renderer {
     in_code: bool,
+    table: Vec<String>,
 }
 
 impl Renderer {
+    pub fn flush(&mut self, cfg: &Config, out: &mut String) {
+        if !self.table.is_empty() {
+            render_table(&self.table, cfg.color, out);
+            self.table.clear();
+        }
+    }
+
     pub fn render_line(&mut self, line: &str, cfg: &Config, out: &mut String) {
         let s = line.trim_end_matches(&['\r', '\n'][..]);
+        if !self.in_code && is_table_row(s) {
+            self.table.push(s.to_string());
+            return;
+        }
+        self.flush(cfg, out);
         if s.trim_start().starts_with("```") {
             self.in_code = !self.in_code;
             push_rule(out, cfg.width.min(40), cfg.color);
