@@ -1,0 +1,9 @@
+[package]
+name = "catmd"
+version = "0.1.0"
+edition = "2024"
+description = "High-performance console Markdown reader"
+
+[profile.release]
+lto = true
+codegen-units = 1
