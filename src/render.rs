@@ -23,6 +23,15 @@ impl Renderer {
         } else if let Some(q) = s.strip_prefix("> ") {
             out.push_str(if cfg.color { "\x1b[36m│ \x1b[3m" } else { "| " });
             render_inline(q, cfg.color, out);
+        } else if let Some((indent, marker, text)) = parse_list(s) {
+            for _ in 0..indent { out.push(' '); }
+            if cfg.color { out.push_str("\x1b[33m"); }
+            out.push_str(marker);
+            if cfg.color { out.push_str("\x1b[0m"); }
+            render_inline(text, cfg.color, out);
+        } else if (s.starts_with("    ") || s.starts_with('\t')) && !s.trim().is_empty() {
+            if cfg.color { out.push_str("\x1b[90m"); }
+            out.push_str(s);
         } else {
             render_inline(s, cfg.color, out);
         }
@@ -39,4 +48,15 @@ fn push_rule(out: &mut String, width: usize, color: bool) {
 fn parse_heading(s: &str) -> Option<(usize, &str)> {
     let n = s.bytes().take_while(|&b| b == b'#').count();
     (1..=6).contains(&n).then(|| s[n..].strip_prefix(' ')).flatten().map(|t| (n, t))
+}
+
+fn parse_list(s: &str) -> Option<(usize, &str, &str)> {
+    let indent = s.bytes().take_while(|&b| b == b' ').count();
+    let rest = &s[indent..];
+    if rest.starts_with("- ") || rest.starts_with("* ") || rest.starts_with("+ ") {
+        return Some((indent, "• ", &rest[2..]));
+    }
+    let digits = rest.bytes().take_while(|b| b.is_ascii_digit()).count();
+    (digits > 0 && rest[digits..].starts_with(". "))
+        .then(|| (indent, &rest[..digits + 2], &rest[digits + 2..]))
 }
