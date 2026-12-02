@@ -74,3 +74,38 @@ fn parse_list(s: &str) -> Option<(usize, &str, &str)> {
     (digits > 0 && rest[digits..].starts_with(". "))
         .then(|| (indent, &rest[..digits + 2], &rest[digits + 2..]))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render_all(input: &str, color: bool) -> String {
+        let cfg = Config { color, width: 10 };
+        let (mut r, mut out) = (Renderer::default(), String::new());
+        for line in input.lines() { r.render_line(line, &cfg, &mut out); }
+        r.flush(&cfg, &mut out);
+        out
+    }
+
+    #[test]
+    fn inline_and_blocks_plain() {
+        let md = "# Title\n**b** *i* `c` [x](u)\n> quote\n- item\n  - sub\n1. one\n---";
+        let out = render_all(md, false);
+        assert!(out.contains("Title\nb i `c` x (u)\n| quote\n• item\n  • sub\n1. one\n──────────\n"));
+    }
+
+    #[test]
+    fn ansi_colors_when_enabled() {
+        let out = render_all("# Hi\n**bold**", true);
+        assert!(out.contains("\x1b[1;36mHi\x1b[0m"));
+        assert!(out.contains("\x1b[1mbold\x1b[0m"));
+    }
+
+    #[test]
+    fn fenced_code_and_tables() {
+        let md = "```\n# not heading\n```\n| A | B |\n| - | - |\n| 1 | 22 |";
+        let out = render_all(md, false);
+        assert!(out.contains("    # not heading\n"));
+        assert!(out.contains("A | B \n--+---\n1 | 22\n"));
+    }
+}
