@@ -6,6 +6,7 @@ use crate::table::{is_table_row, render_table};
 pub struct Renderer {
     in_code: bool,
     table: Vec<String>,
+    line_buf: String,
 }
 
 impl Renderer {
@@ -47,11 +48,37 @@ impl Renderer {
             if cfg.color { out.push_str("\x1b[90m"); }
             out.push_str(s);
         } else {
-            render_inline(s, cfg.color, out);
+            self.line_buf.clear();
+            render_inline(s, cfg.color, &mut self.line_buf);
+            push_wrapped(&self.line_buf, cfg.width, out);
         }
         if cfg.color { out.push_str("\x1b[0m"); }
         out.push('\n');
     }
+}
+
+fn push_wrapped(text: &str, width: usize, out: &mut String) {
+    let mut col = 0;
+    for (i, word) in text.split(' ').enumerate() {
+        let w = visible_len(word);
+        if col > 0 && col + 1 + w > width {
+            out.push('\n');
+            col = 0;
+        } else if i > 0 {
+            out.push(' ');
+            col += 1;
+        }
+        out.push_str(word);
+        col += w;
+    }
+}
+
+fn visible_len(s: &str) -> usize {
+    let (mut n, mut esc) = (0, false);
+    for ch in s.chars() {
+        if esc { esc = ch != 'm'; } else if ch == '\x1b' { esc = true; } else { n += 1; }
+    }
+    n
 }
 
 fn push_rule(out: &mut String, width: usize, color: bool) {
@@ -80,7 +107,7 @@ mod tests {
     use super::*;
 
     fn render_all(input: &str, color: bool) -> String {
-        let cfg = Config { color, width: 10 };
+        let cfg = Config { color, width: 20 };
         let (mut r, mut out) = (Renderer::default(), String::new());
         for line in input.lines() { r.render_line(line, &cfg, &mut out); }
         r.flush(&cfg, &mut out);
@@ -91,7 +118,7 @@ mod tests {
     fn inline_and_blocks_plain() {
         let md = "# Title\n**b** *i* `c` [x](u)\n> quote\n- item\n  - sub\n1. one\n---";
         let out = render_all(md, false);
-        assert!(out.contains("Title\nb i `c` x (u)\n| quote\n• item\n  • sub\n1. one\n──────────\n"));
+        assert!(out.contains("Title\nb i `c` x (u)\n| quote\n• item\n  • sub\n1. one\n────────────────────\n"));
     }
 
     #[test]
@@ -107,5 +134,11 @@ mod tests {
         let out = render_all(md, false);
         assert!(out.contains("    # not heading\n"));
         assert!(out.contains("A | B \n--+---\n1 | 22\n"));
+    }
+
+    #[test]
+    fn wraps_prose_at_width() {
+        let out = render_all("alpha beta gamma delta epsilon", false);
+        assert_eq!(out, "alpha beta gamma\ndelta epsilon\n");
     }
 }
